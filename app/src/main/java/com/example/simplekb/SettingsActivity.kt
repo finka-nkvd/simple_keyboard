@@ -128,6 +128,11 @@ class SettingsActivity : Activity() {
         slider(c3, "Расстояние между клавишами (dp)", "gap", 0, 10, KbSettings.DEF_GAP)
         slider(c3, "Непрозрачность клавиш (%)", "key_alpha", 0, 100, KbSettings.DEF_ALPHA)
 
+        // ---- Ввод ----
+        val cIn = card("Ввод")
+        switch(cIn, "Вибрация при нажатии", "haptic")
+        segmented(cIn, "Заглавные буквы", "caps_mode", listOf("Выкл", "Предложение", "Каждое слово"), 1)
+
         // ---- Дополнительный ряд ----
         val c4 = card(
             "Дополнительный ряд",
@@ -164,8 +169,7 @@ class SettingsActivity : Activity() {
         slider(c5, "Затемнение фото (%)", "dim", 0, 90, KbSettings.DEF_DIM)
 
         // ---- Прочее ----
-        val c6 = card("Прочее")
-        switch(c6, "Вибрация при нажатии", "haptic")
+        val c6 = card("Раскладки")
         switch(c6, "Русская раскладка", "ru")
         switch(c6, "Английская раскладка", "en")
 
@@ -262,6 +266,36 @@ class SettingsActivity : Activity() {
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
             })
         })
+    }
+
+    private fun segmented(parent: ViewGroup, title: String, key: String, options: List<String>, def: Int) {
+        parent.addView(tv(title, 14f, SUB).apply { setPadding(0, dp(12), 0, dp(6)) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val buttons = mutableListOf<Button>()
+        fun refresh() {
+            val cur = sp.getInt(key, def)
+            buttons.forEachIndexed { i, b ->
+                val on = i == cur
+                b.background = rounded(if (on) ACCENT else FIELD, 12)
+                b.setTextColor(if (on) BG else TEXT)
+            }
+        }
+        options.forEachIndexed { i, name ->
+            val b = Button(this).apply {
+                this.text = name
+                setAllCaps(false)
+                textSize = 12f
+                stateListAnimator = null
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                    leftMargin = dp(3); rightMargin = dp(3)
+                }
+                setOnClickListener { sp.edit().putInt(key, i).apply(); refresh() }
+            }
+            buttons.add(b)
+            row.addView(b)
+        }
+        refresh()
+        parent.addView(row)
     }
 
     private fun hex(c: Int) = String.format("#%06X", c and 0xFFFFFF)

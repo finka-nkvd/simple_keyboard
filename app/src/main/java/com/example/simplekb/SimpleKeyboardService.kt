@@ -347,11 +347,30 @@ class SimpleKeyboardService : InputMethodService() {
     }
 
     private fun updateAutoCaps() {
-        if (shift == 2 || mode != Mode.LETTERS) return
+        if (shift == 2 || mode != Mode.LETTERS || s.capsMode == 0) return
         val ei = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
-        val caps = if (ei.inputType != InputType.TYPE_NULL) ic.getCursorCapsMode(ei.inputType) else 0
-        val want = if (caps != 0) 1 else 0
+        val want = if (s.capsMode == 2) {
+            // каждое новое слово с заглавной (кроме паролей, адресов и почты)
+            val type = ei.inputType
+            val v = type and InputType.TYPE_MASK_VARIATION
+            val isText = (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+            val noCaps = !isText ||
+                v == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                v == InputType.TYPE_TEXT_VARIATION_URI ||
+                v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+            if (noCaps) 0 else {
+                val b = ic.getTextBeforeCursor(1, 0)
+                if (b != null && (b.isEmpty() || b.last().isWhitespace())) 1 else 0
+            }
+        } else {
+            // начало предложения: как решает само поле ввода
+            val caps = if (ei.inputType != InputType.TYPE_NULL) ic.getCursorCapsMode(ei.inputType) else 0
+            if (caps != 0) 1 else 0
+        }
         if (want != shift) setShift(want)
     }
 

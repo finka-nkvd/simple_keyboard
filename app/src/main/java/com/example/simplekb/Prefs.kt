@@ -16,7 +16,8 @@ data class KbSettings(
     val keyAlpha: Int, val dim: Int,
     val haptic: Boolean, val ru: Boolean, val en: Boolean,
     val extraRow: Boolean, val extraHeight: Int,
-    val actAll: Boolean, val actCopy: Boolean, val actPaste: Boolean, val actCut: Boolean
+    val actAll: Boolean, val actCopy: Boolean, val actPaste: Boolean, val actCut: Boolean,
+    val capsMode: Int // 0 = выкл, 1 = начало предложения, 2 = каждое слово
 ) {
     companion object {
         val DEF_BG = 0xFF1B1B1F.toInt()
@@ -59,7 +60,8 @@ data class KbSettings(
                 actAll = p.getBoolean("act_all", true),
                 actCopy = p.getBoolean("act_copy", true),
                 actPaste = p.getBoolean("act_paste", true),
-                actCut = p.getBoolean("act_cut", true)
+                actCut = p.getBoolean("act_cut", true),
+                capsMode = p.getInt("caps_mode", 1)
             )
         }
     }
