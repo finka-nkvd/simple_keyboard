@@ -195,7 +195,7 @@ class SimpleKeyboardService : InputMethodService() {
         } else {
             bottom.addView(key("ABC", 1.5f, Kind.SPECIAL) { mode = Mode.LETTERS; renderKeys() })
         }
-        bottom.addView(key("🌐", 1.2f, Kind.SPECIAL, alt = { showPicker() }) { cycleLang() })
+        bottom.addView(key("🌐\uFE0E", 1.2f, Kind.SPECIAL, alt = { showPicker() }, sizeSp = s.textSp.toFloat()) { cycleLang() })
         bottom.addView(key(",", 1f) { commit(",") })
         bottom.addView(key(langName(), 4f) { commit(" ") })
         bottom.addView(key(".", 1f) { commit(".") })
@@ -209,10 +209,10 @@ class SimpleKeyboardService : InputMethodService() {
         val row = newRow(s.extraHeight)
         row.addView(key("|◂", 1f, Kind.SPECIAL, sizeSp = 15f) { moveToStart() })
         row.addView(key("◂", 1f, Kind.SPECIAL, repeat = true, sizeSp = 18f) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT) })
-        if (s.actAll) row.addView(key("Всё", 1f, sizeSp = 12f) { selectAll() })
-        if (s.actCopy) row.addView(key("Копия", 1f, sizeSp = 12f) { copySelection(false) })
-        if (s.actPaste) row.addView(key("Встав.", 1f, sizeSp = 12f) { paste() })
-        if (s.actCut) row.addView(key("Вырез.", 1f, sizeSp = 12f) { copySelection(true) })
+        if (s.actAll) row.addView(key("▣", 1f, sizeSp = 18f) { selectAll() })
+        if (s.actCopy) row.addView(key("⧉", 1f, sizeSp = 18f) { copySelection(false) })
+        if (s.actPaste) row.addView(key("⎘", 1f, sizeSp = 18f) { paste() })
+        if (s.actCut) row.addView(key("✂\uFE0E", 1f, sizeSp = 18f) { copySelection(true) })
         row.addView(key("▸", 1f, Kind.SPECIAL, repeat = true, sizeSp = 18f) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT) })
         row.addView(key("▸|", 1f, Kind.SPECIAL, sizeSp = 15f) { moveToEnd() })
     }
