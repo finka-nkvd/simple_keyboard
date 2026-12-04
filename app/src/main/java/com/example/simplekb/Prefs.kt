@@ -14,7 +14,9 @@ data class KbSettings(
     val bg: Int, val key: Int, val text: Int, val accent: Int,
     val keyHeight: Int, val textSp: Int, val radius: Int, val gap: Int,
     val keyAlpha: Int, val dim: Int,
-    val haptic: Boolean, val ru: Boolean, val en: Boolean
+    val haptic: Boolean, val ru: Boolean, val en: Boolean,
+    val extraRow: Boolean, val extraHeight: Int,
+    val actAll: Boolean, val actCopy: Boolean, val actPaste: Boolean, val actCut: Boolean
 ) {
     companion object {
         val DEF_BG = 0xFF1B1B1F.toInt()
@@ -27,6 +29,7 @@ data class KbSettings(
         const val DEF_GAP = 4
         const val DEF_ALPHA = 100
         const val DEF_DIM = 35
+        const val DEF_EXTRA_HEIGHT = 40
 
         val PRESETS = listOf(
             Preset("Тёмная", DEF_BG, DEF_KEY, DEF_TEXT, DEF_ACCENT),
@@ -50,7 +53,13 @@ data class KbSettings(
                 dim = p.getInt("dim", DEF_DIM),
                 haptic = p.getBoolean("haptic", true),
                 ru = p.getBoolean("ru", true),
-                en = p.getBoolean("en", true)
+                en = p.getBoolean("en", true),
+                extraRow = p.getBoolean("extra_row", true),
+                extraHeight = p.getInt("extra_height", DEF_EXTRA_HEIGHT),
+                actAll = p.getBoolean("act_all", true),
+                actCopy = p.getBoolean("act_copy", true),
+                actPaste = p.getBoolean("act_paste", true),
+                actCut = p.getBoolean("act_cut", true)
             )
         }
     }

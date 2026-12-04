@@ -11,8 +11,20 @@ android {
         applicationId = "com.example.simplekb"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "0.2.0-alpha.1"
+    }
+
+    // Постоянный ключ в репозитории: все сборки подписаны одинаково,
+    // поэтому новая версия ставится поверх старой без потери настроек.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            storeType = "pkcs12"
+        }
     }
 
     buildTypes {

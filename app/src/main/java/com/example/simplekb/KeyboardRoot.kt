@@ -11,7 +11,10 @@ import android.view.WindowInsets
 import android.widget.LinearLayout
 import kotlin.math.max
 
-/** Корневой вид клавиатуры: рисует фон (цвет или фото + затемнение). */
+/**
+ * Корневой вид клавиатуры: рисует фон (цвет или фото + затемнение).
+ * Отступов нет намеренно: клавиши занимают всё место, мёртвых зон между ними нет.
+ */
 class KeyboardRoot(
     context: Context,
     private val s: KbSettings,
@@ -25,13 +28,11 @@ class KeyboardRoot(
     init {
         orientation = VERTICAL
         setWillNotDraw(false)
-        val p = context.dp(4)
-        setPadding(p, p, p, p)
-        // На Android 15+ клавиатура рисуется под навигационной панелью — добавляем отступ
+        // На Android 15+ клавиатура рисуется под навигационной панелью — добавляем отступ снизу
         setOnApplyWindowInsetsListener { v, ins ->
             val nav = if (Build.VERSION.SDK_INT >= 35)
                 ins.getInsets(WindowInsets.Type.navigationBars()).bottom else 0
-            v.setPadding(p, p, p, p + nav)
+            v.setPadding(0, 0, 0, nav)
             ins
         }
     }

@@ -1,11 +1,14 @@
 package com.example.simplekb
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
@@ -38,6 +41,7 @@ class SimpleKeyboardService : InputMethodService() {
     private val SYM2 = listOf("~`|•√π÷×¶∆", "€£¥^=_{}[]", "\\<>«»…")
     /** долгое нажатие на букву -> другой символ */
     private val ALTS = mapOf('е' to "ё", 'ь' to "ъ")
+    private val MAX_TEXT = 100_000
 
     private lateinit var s: KbSettings
     private lateinit var prefs: SharedPreferences
@@ -125,6 +129,8 @@ class SimpleKeyboardService : InputMethodService() {
         letterKeys.clear()
         shiftKey = null
 
+        if (s.extraRow) buildExtraRow()
+
         val rows = when (mode) {
             Mode.LETTERS -> if (lang() == "ru") RU else EN
             Mode.SYM1 -> SYM1
@@ -135,8 +141,10 @@ class SimpleKeyboardService : InputMethodService() {
         rows.forEachIndexed { i, chars ->
             val row = newRow()
             val pad = (maxLen - chars.length) / 2f
-            if (i < 2 && pad > 0f) row.addView(spacer(pad))
             val side = maxOf(1f, pad)
+            val hasSpacers = i < 2 && pad > 0f
+
+            val leftSp = if (hasSpacers) spacer(pad).also { row.addView(it) } else null
 
             if (i == 2) {
                 if (mode == Mode.LETTERS) {
@@ -152,6 +160,8 @@ class SimpleKeyboardService : InputMethodService() {
                 }
             }
 
+            var first: View? = null
+            var last: View? = null
             for (c in chars) {
                 val label = c.toString()
                 val altText = ALTS[c]
@@ -163,13 +173,20 @@ class SimpleKeyboardService : InputMethodService() {
                     key(label, 1f) { commit(label) }
                 }
                 if (mode == Mode.LETTERS) letterKeys.add(k to label)
+                if (first == null) first = k
+                last = k
                 row.addView(k)
             }
 
             if (i == 2) {
                 row.addView(key("⌫", side, Kind.SPECIAL, repeat = true) { backspace() })
             }
-            if (i < 2 && pad > 0f) row.addView(spacer(pad))
+
+            val rightSp = if (hasSpacers) spacer(pad).also { row.addView(it) } else null
+
+            // пустые края коротких рядов работают как продолжение крайних клавиш
+            if (leftSp != null && first != null) forwardTouches(leftSp, first)
+            if (rightSp != null && last != null) forwardTouches(rightSp, last)
         }
 
         val bottom = newRow()
@@ -187,10 +204,23 @@ class SimpleKeyboardService : InputMethodService() {
         setShift(shift)
     }
 
-    private fun newRow(): LinearLayout {
+    /** Дополнительный ряд: навигация по тексту и буфер обмена. */
+    private fun buildExtraRow() {
+        val row = newRow(s.extraHeight)
+        row.addView(key("|◂", 1f, Kind.SPECIAL, sizeSp = 15f) { moveToStart() })
+        row.addView(key("◂", 1f, Kind.SPECIAL, repeat = true, sizeSp = 18f) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT) })
+        if (s.actAll) row.addView(key("Всё", 1f, sizeSp = 12f) { selectAll() })
+        if (s.actCopy) row.addView(key("Копия", 1f, sizeSp = 12f) { copySelection(false) })
+        if (s.actPaste) row.addView(key("Встав.", 1f, sizeSp = 12f) { paste() })
+        if (s.actCut) row.addView(key("Вырез.", 1f, sizeSp = 12f) { copySelection(true) })
+        row.addView(key("▸", 1f, Kind.SPECIAL, repeat = true, sizeSp = 18f) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT) })
+        row.addView(key("▸|", 1f, Kind.SPECIAL, sizeSp = 15f) { moveToEnd() })
+    }
+
+    private fun newRow(heightDp: Int = s.keyHeight): LinearLayout {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        row.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(s.keyHeight) + dp(s.gap))
+        row.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(heightDp) + dp(s.gap))
         root?.addView(row)
         return row
     }
@@ -199,21 +229,28 @@ class SimpleKeyboardService : InputMethodService() {
         layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, w)
     }
 
+    private fun forwardTouches(from: View, to: View) {
+        from.setOnTouchListener { _, e -> to.dispatchTouchEvent(e); true }
+    }
+
+    /**
+     * Клавиша занимает ВСЮ свою ячейку (без внешних отступов), а промежутки между клавишами
+     * рисуются внутри ячейки через InsetDrawable. Поэтому попасть "между" клавишами нельзя.
+     */
     private fun key(
         label: String, weight: Float, kind: Kind = Kind.NORMAL,
-        repeat: Boolean = false, alt: (() -> Unit)? = null,
+        repeat: Boolean = false, alt: (() -> Unit)? = null, sizeSp: Float? = null,
         onPress: () -> Unit
     ): TextView {
-        val g = dp(s.gap) / 2
         val tv = TextView(this)
         tv.text = label
         tv.gravity = Gravity.CENTER
         tv.setSingleLine()
         tv.setTextColor(s.text)
-        val size = if (label.length > 2) s.textSp * 0.7f else s.textSp.toFloat()
+        val size = sizeSp ?: if (label.length > 2) s.textSp * 0.7f else s.textSp.toFloat()
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
         tv.background = keyBg(kind)
-        tv.layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, weight).apply { setMargins(g, g, g, g) }
+        tv.layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, weight)
 
         var longDone = false
         val longRun = Runnable { longDone = true; haptic(tv); alt?.invoke() }
@@ -258,10 +295,11 @@ class SimpleKeyboardService : InputMethodService() {
         val pressed = blend(rgb, s.text, 0.28f)
         val radius = dp(s.radius).toFloat()
         fun shape(c: Int) = GradientDrawable().apply { cornerRadius = radius; setColor(c) }
-        return StateListDrawable().apply {
+        val states = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), shape(withAlpha(pressed, maxOf(alpha, 70))))
             addState(intArrayOf(), shape(withAlpha(rgb, alpha)))
         }
+        return InsetDrawable(states, dp(s.gap) / 2)
     }
 
     private fun haptic(v: View) {
@@ -350,5 +388,52 @@ class SimpleKeyboardService : InputMethodService() {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
         updateAutoCaps()
+    }
+
+    // ---- дополнительный ряд ----
+    private fun moveToStart() {
+        currentInputConnection?.setSelection(0, 0)
+        updateAutoCaps()
+    }
+
+    private fun moveToEnd() {
+        val ic = currentInputConnection ?: return
+        val total = textLength(ic)
+        ic.setSelection(total, total)
+        updateAutoCaps()
+    }
+
+    private fun textLength(ic: android.view.inputmethod.InputConnection): Int {
+        val before = ic.getTextBeforeCursor(MAX_TEXT, 0)?.length ?: 0
+        val sel = ic.getSelectedText(0)?.length ?: 0
+        val after = ic.getTextAfterCursor(MAX_TEXT, 0)?.length ?: 0
+        return before + sel + after
+    }
+
+    private fun selectAll() {
+        val ic = currentInputConnection ?: return
+        if (!ic.performContextMenuAction(android.R.id.selectAll)) {
+            ic.setSelection(0, textLength(ic))
+        }
+    }
+
+    private fun copySelection(cut: Boolean) {
+        val ic = currentInputConnection ?: return
+        val sel = ic.getSelectedText(0)
+        if (sel.isNullOrEmpty()) return
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("text", sel))
+        if (cut) {
+            ic.commitText("", 1)
+            updateAutoCaps()
+        }
+    }
+
+    private fun paste() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip ?: return
+        if (clip.itemCount == 0) return
+        val t = clip.getItemAt(0).coerceToText(this)
+        if (!t.isNullOrEmpty()) commit(t.toString())
     }
 }
